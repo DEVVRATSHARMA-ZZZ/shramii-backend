@@ -9,6 +9,7 @@ As the number of orders increases, searching orders using customer and agent IDs
 **Optimization:**
 
 Added database indexes on:
+
 - `customer_id`
 - `agent_id`
 
@@ -56,12 +57,11 @@ Used JPA `@EntityGraph` to fetch customer and agent relationships along with ord
 
 **Implementation:**
 
-Applied `@EntityGraph(attributePaths = {"customer", "agent"})` to relevant repository methods.
+Applied the JPA EntityGraph annotation with `customer` and `agent` as its attribute paths to relevant repository methods.
 
 **Expected Benefit:**
 
-Reduces unnecessary additional database queries when converting orders into response DTOs.
-
+Reduces unnecessary additional database queries when converting orders into response DTOs by fetching related entities as part of the relevant order query.
 
 ## 4. Performance Measurement (Before vs After)
 
@@ -93,29 +93,29 @@ WHERE customer_id = 1;
 - Execution time: 1.354 ms
 - Planning time: 0.235 ms
 
-**Observed result:**
+**Observed Result:**
 
 Execution time decreased by 0.561 ms (approximately 29.3%) in this benchmark run.
 
 PostgreSQL used the customer ID index through a Bitmap Index Scan.
 
-**Important limitation:**
+**Important Limitation:**
 
-This result represents a single local benchmark run on 10,001 rows, with 5,001 matching records. It is not a guarantee of the same improvement on larger or production datasets. Results can vary depending on caching, database load and data distribution.
+This result represents a single local benchmark run on 10,001 rows, with 5,001 matching records. The comparison was performed by disabling index scans before restoring normal PostgreSQL planner settings. It is not a guarantee of the same improvement on larger or production datasets.
+
+Results can vary depending on caching, database load and data distribution.
 
 ### 4.2 N+1 Query Prevention
 
-The N+1 optimization is implemented using JPA `@EntityGraph`:
+The N+1 optimization is implemented using JPA EntityGraph.
 
-```java
-@EntityGraph(attributePaths = {"customer", "agent"})
-```
+It is applied to relevant order-fetching repository methods to fetch customer and agent relationships along with order records.
 
-It is applied to the relevant order-fetching repository methods.
+This helps avoid additional queries when converting orders into response DTOs.
 
-This instructs Hibernate to fetch customer and agent relationships with the order query, helping avoid additional queries when converting orders into response DTOs.
+**Measurement Status:**
 
-**Measurement status:** Implementation verified through repository inspection. A controlled before-and-after SQL query-count benchmark has not yet been performed.
+Implementation verified through repository inspection. A controlled before-and-after SQL query-count benchmark has not yet been performed.
 
 ### 4.3 Pagination Verification
 
@@ -128,3 +128,15 @@ Pagination was verified through Postman.
 | Oversized request (`size=500`) | Capped at 100 |
 
 Pagination limits unnecessary data retrieval by returning a controlled number of records per request.
+
+## 5. Conclusion
+
+The Shramii backend implements three database optimization techniques:
+
+1. Database indexing for efficient customer and agent order lookups.
+2. Pagination to control the amount of data retrieved per request.
+3. JPA EntityGraph to reduce unnecessary queries caused by lazy loading.
+
+The indexing benchmark demonstrated an approximately 29.3% lower execution time in one local test run. Pagination was verified through API testing, while N+1 prevention was verified through repository implementation.
+
+Further controlled benchmarking can be performed to measure query counts and performance under larger workloads.
