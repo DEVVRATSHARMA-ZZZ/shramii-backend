@@ -1,6 +1,6 @@
 # Shramii – Delivery Management Backend
 
-A Spring Boot REST API backend for a delivery management system. It supports role-based access, order management, real-time delivery tracking and database optimizations.
+A Spring Boot REST API backend for a delivery management system. It supports role-based access, order management, real-time delivery tracking, Razorpay payment integration and database optimizations.
 
 ## Tech Stack
 
@@ -9,6 +9,7 @@ A Spring Boot REST API backend for a delivery management system. It supports rol
 - **Databases:** PostgreSQL, MongoDB
 - **ORM:** Spring Data JPA, Hibernate
 - **Real-time Communication:** WebSocket, STOMP
+- **Payment Gateway:** Razorpay (Test Mode)
 - **API Documentation:** Swagger / OpenAPI
 - **Testing:** JUnit 5, Mockito, Spring Boot Test
 - **Build Tool:** Maven
@@ -36,6 +37,9 @@ A Spring Boot REST API backend for a delivery management system. It supports rol
 - Pagination with configurable page size and a maximum limit of 100.
 - Database indexes for customer and agent order lookups.
 - JPA EntityGraph to reduce unnecessary lazy-loading queries.
+- Razorpay test-mode payment order creation.
+- Payment signature verification.
+- Idempotent handling of repeated successful payment verification requests.
 - Centralized exception handling and request validation.
 - Automated unit and security tests.
 
@@ -60,6 +64,13 @@ A Spring Boot REST API backend for a delivery management system. It supports rol
 | PATCH | `/api/orders/{orderId}/assign` | Admin assigns an agent |
 | PATCH | `/api/orders/{orderId}/status` | Agent updates order status |
 
+### Payments
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/payments/create/{orderId}` | Create a Razorpay payment order |
+| POST | `/api/payments/verify` | Verify payment signature |
+
 Order listing endpoints support pagination using `page` and `size` parameters.
 
 Example:
@@ -76,9 +87,9 @@ Authorization: Bearer <your-token>
 
 ## WebSocket Live Tracking
 
-- WebSocket endpoint: `/ws`
-- Agent sends location: `/app/location`
-- Customer subscribes to: `/topic/order/{orderId}`
+- **WebSocket endpoint:** `/ws`
+- **Agent sends location:** `/app/location`
+- **Customer subscribes to:** `/topic/order/{orderId}`
 
 The backend validates the connected user's JWT and checks order ownership before allowing customer subscriptions. Agents can share location only for orders assigned to them.
 
@@ -86,10 +97,11 @@ The backend validates the connected user's JWT and checks order ownership before
 
 ### PostgreSQL
 
-- Stores users, orders and relational data.
+- Stores users, orders and payment records.
 - Uses JPA and Hibernate.
 - Includes indexes on customer and agent foreign keys.
 - Supports paginated order retrieval.
+- Stores payment status and Razorpay transaction references.
 
 ### MongoDB
 
@@ -108,7 +120,7 @@ The backend validates the connected user's JWT and checks order ownership before
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/DEVVRATSHARMA-ZZZ/shramii-backend.git
 cd shramii-backend
 ```
 
@@ -126,11 +138,16 @@ Configure the following variables in your environment or IntelliJ Run Configurat
 DB_URL=jdbc:postgresql://localhost:5432/shramii_db
 DB_USERNAME=postgres
 DB_PASSWORD=your_database_password
+
 JWT_SECRET=your_secure_secret_at_least_32_bytes
+
 MONGODB_URI=mongodb://localhost:27017/shramii
+
+RAZORPAY_KEY_ID=your_razorpay_test_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_test_key_secret
 ```
 
-Do not commit actual database passwords or JWT secrets.
+Do not commit actual database passwords, JWT secrets or Razorpay credentials.
 
 The project includes an `.env.example` file for configuration reference.
 
@@ -164,13 +181,13 @@ The project uses H2 as an in-memory database for tests, keeping test database co
 
 **Latest test result:**
 
-- Tests run: 5
+- Tests run: 8
 - Failures: 0
 - Errors: 0
 - Skipped: 0
 - Build: SUCCESS
 
-Tests cover authentication, invalid credentials, application context loading and role-based access restrictions.
+Tests cover authentication, invalid credentials, application context loading, role-based access restrictions and payment verification scenarios.
 
 ## Database and Performance Optimizations
 
@@ -194,7 +211,7 @@ The observed execution time decreased by approximately 29.3% in this benchmark r
 
 This is a local test result, not a guaranteed production performance improvement. Actual results depend on data distribution, database load and caching.
 
-The N+1 optimization has been implemented and verified through repository inspection. A separate before-and-after SQL query-count benchmark has not yet been performed.
+The N+1 optimization has been implemented through repository-level `@EntityGraph` configuration. A separate before-and-after SQL query-count benchmark has not yet been performed.
 
 See `OPTIMIZATION.md` for implementation and measurement details.
 
@@ -204,22 +221,32 @@ See `OPTIMIZATION.md` for implementation and measurement details.
 - JWT tokens are validated on protected requests.
 - Role-based authorization protects endpoints.
 - Customers cannot access other customers' orders.
+- Payment operations are restricted to the order owner.
+- Payment signatures are verified before marking payments as successful.
 - WebSocket connections and subscriptions are authenticated and authorized.
 - Secrets are configured through environment variables.
 
-## Documentation
-
-- `CONCEPTS.md` – Technical concepts used in the project.
-- `OPTIMIZATION.md` – Database and performance optimizations.
-- `.env.example` – Example environment configuration.
-
 ## Payment Integration
 
-Razorpay test-mode payment integration, payment signature verification and webhook handling are pending. Payment processing is not currently implemented.
+The project integrates Razorpay in Test Mode.
 
-## AI Usage
+Implemented functionality:
 
-AI tools were used for implementation guidance, debugging, test development and documentation. Generated code was reviewed, adapted and tested during development.
+- Creating Razorpay payment orders for customer orders.
+- Converting order amounts from INR to paise.
+- Returning Razorpay order details to the client.
+- Verifying payment signatures using the Razorpay Java SDK.
+- Rejecting invalid payment signatures.
+- Preventing duplicate successful payment verification.
+- Restricting payment operations to the customer who owns the order.
+
+**Testing status:**
+
+- Razorpay test-mode order creation: tested successfully.
+- Invalid payment signature rejection: tested successfully.
+- Payment verification scenarios: covered by automated tests.
+- Successful end-to-end Razorpay Checkout transaction: not yet demonstrated.
+- Webhook integration: not implemented.
 
 ## Live Location Tracking – Local Testing
 
@@ -246,8 +273,18 @@ Shramii supports real-time delivery location tracking using WebSocket and STOMP.
 
 **Note:** The test page is available locally while the Spring Boot application is running. It is not a publicly hosted webpage.
 
+## Documentation
+
+- `CONCEPTS.md` – Technical concepts used in the project.
+- `OPTIMIZATION.md` – Database and performance optimizations.
+- `.env.example` – Example environment configuration.
+
+## AI Usage
+
+AI tools were used for implementation guidance, debugging, test development and documentation. Generated code was reviewed, adapted and tested during development.
+
 ## Project Status
 
-Core authentication, order management, role-based access, PostgreSQL and MongoDB integration, WebSocket tracking, pagination, database indexing and automated tests have been implemented.
+Core authentication, order management, role-based access, PostgreSQL and MongoDB integration, WebSocket tracking, Razorpay payment order creation and signature verification, pagination, database indexing and automated tests have been implemented.
 
-Razorpay integration and a controlled before-and-after SQL query-count benchmark for N+1 prevention remain pending.
+A successful end-to-end Razorpay Checkout demonstration and a separate before-and-after SQL query-count benchmark for N+1 prevention remain outstanding.
