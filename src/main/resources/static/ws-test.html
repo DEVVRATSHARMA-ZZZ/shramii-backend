@@ -1,0 +1,106 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Shramii WebSocket Test</title>
+</head>
+<body>
+<h2>Shramii Live Location Test</h2>
+
+<label>JWT Token:</label><br>
+<textarea id="token" rows="5" cols="65"></textarea>
+<br><br>
+
+<label>Order ID:</label>
+<input id="orderId" value="1">
+<br><br>
+
+<label>Mode:</label>
+<select id="mode">
+    <option value="AGENT">AGENT</option>
+    <option value="CUSTOMER">CUSTOMER</option>
+</select>
+<br><br>
+
+<button onclick="connect()">Connect</button>
+<button onclick="sendLocation()">Send Agent Location</button>
+
+<h3>Messages</h3>
+<pre id="output"></pre>
+
+<script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+
+<script>
+    let client;
+
+    function log(message) {
+        document.getElementById("output").textContent +=
+            message + "\n";
+    }
+
+    function connect() {
+        const token = document.getElementById("token").value.trim();
+        const mode = document.getElementById("mode").value;
+        const orderId = document.getElementById("orderId").value;
+
+        client = new StompJs.Client({
+            brokerURL: "ws://localhost:8080/ws",
+            connectHeaders: {
+                Authorization: "Bearer " + token
+            },
+            reconnectDelay: 0,
+            onConnect: function () {
+                log("CONNECTED successfully as " + mode);
+
+                if (mode === "CUSTOMER") {
+                    client.subscribe(
+                        "/topic/order/" + orderId,
+                        function (message) {
+                            log("LOCATION RECEIVED:");
+                            log(message.body);
+                        }
+                    );
+                    log("Subscribed to order " + orderId);
+                }
+            },
+            onStompError: function (frame) {
+                log("STOMP ERROR: " + frame.headers.message);
+            },
+            onWebSocketError: function () {
+                log("WebSocket connection error");
+            }
+        });
+
+        client.activate();
+    }
+
+    function sendLocation() {
+        const mode = document.getElementById("mode").value;
+        const orderId = Number(
+            document.getElementById("orderId").value
+        );
+
+        if (!client || !client.connected) {
+            log("Connect first!");
+            return;
+        }
+
+        if (mode !== "AGENT") {
+            log("Only AGENT can send location.");
+            return;
+        }
+
+        client.publish({
+            destination: "/app/location",
+            body: JSON.stringify({
+                orderId: orderId,
+                latitude: 27.4924,
+                longitude: 77.6737
+            })
+        });
+
+        log("Location sent successfully.");
+    }
+</script>
+</body>
+</html>
